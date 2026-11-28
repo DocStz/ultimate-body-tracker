@@ -150,6 +150,7 @@ export function Settings() {
       <Section title="About">
         <div className="kv"><span>Running as</span><b>{isNativeApp ? 'Android app' : 'Web app'}</b></div>
         <div className="kv"><span>Version built</span><b>{BUILD_TIME ? new Date(BUILD_TIME).toLocaleString() : 'unknown'}</b></div>
+        <div className="note">UBT is a tracking and visualisation tool. It is not a medical device and gives no medical advice.</div>
       </Section>
 
       <Section title="Report a problem">

@@ -5,12 +5,14 @@ import { uiGet, uiSet } from '../data/dayStore'
 import { MEALS } from '../food/config'
 import { MON, addDays, dayDiff, fmt, fmtAdaptive, longDate, parse, shortDate, today } from '../lib/dates'
 import * as E from '../engine'
+import { useInsulinShown } from '../day/visibility'
 
 type Any = Record<string, any>
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const DEF_A = { x: 'caf_s', y: 'rhr', y2: 'none', smooth: false, lag: 0, range: 0, mode: 'level', ax: {}, src: 'mine', ehbW: true }
 
 export function Analysis() {
+  const insOn = useInsulinShown()
   const real = E.useEngineState()
   const [A, setA0] = useState<Any>({ ...DEF_A, ...uiGet('ana', {}) })
   const setA = (patch: Any) => { const n = { ...A, ...patch }; setA0(n); uiSet('ana', n) }
@@ -229,7 +231,7 @@ export function Analysis() {
       </Section>
       {res.hint && <div className="note">{res.hint}</div>}
       <Ehb A={A} S={S} setA={setA} />
-      <Insulin A={A} S={S} inPeriod={inPeriod} />
+      {insOn && <Insulin A={A} S={S} inPeriod={inPeriod} />}
     </>
   )
 }
@@ -252,14 +254,14 @@ function Ehb({ A, S, setA }: { A: Any; S: E.EngineState; setA: (p: Any) => void 
   if (all.length && !ser.length) {
     const L = all[all.length - 1]
     return (
-      <Section title="Estimated HbA1c" aside="GMI from daily average glucose">
+      <Section title="GMI (glucose management indicator)" aside="calculated from your glucose averages, not a lab value">
         <div className="block">{sw}</div>
         <div className="note">No estimate in this period. The last one is {fmt(L.pct, 1)} % on {longDate(L.d)}; choose a longer period to see it.</div>
       </Section>
     )
   }
   if (!ser.length) return (
-    <Section title="Estimated HbA1c" aside="GMI from daily average glucose">
+    <Section title="GMI (glucose management indicator)" aside="calculated from your glucose averages, not a lab value">
       <div className="block">{sw}</div>
       <div className="note">{src.length ? `Not enough data yet. The estimate needs at least 14 days with a blood glucose average within 30 days; so far ${src.length} day${src.length === 1 ? '' : 's'} in total.` : 'No blood glucose averages yet. They are entered in the Day tab under Vitals. Switch to “Example data” above to see this section.'}</div>
     </Section>
@@ -278,14 +280,14 @@ function Ehb({ A, S, setA }: { A: Any; S: E.EngineState; setA: (p: Any) => void 
   const recent = labs.filter((l: Any) => ser.some((p: Any) => p.d === l.d))
   const rl = recent[recent.length - 1], re = rl ? ser.find((p: Any) => p.d === rl.d) : null
   return (
-    <Section title="Estimated HbA1c" aside="GMI from daily average glucose">
+    <Section title="GMI (glucose management indicator)" aside="calculated from your glucose averages, not a lab value">
       <div className="block">{sw}{demo && <div className="note" style={{ padding: '8px 0 0' }}>Example data: {E.EHB_EXAMPLE.length} daily averages from {shortDate(E.EHB_EXAMPLE[0][0])} to {shortDate(E.EHB_EXAMPLE[E.EHB_EXAMPLE.length - 1][0])} 2026.</div>}</div>
-      <div className="chart" dangerouslySetInnerHTML={{ __html: `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Estimated HbA1c over time" style="min-width:320px;font-family:var(--sans)">${g}</svg>` }} />
+      <div className="chart" dangerouslySetInnerHTML={{ __html: `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="GMI over time" style="min-width:320px;font-family:var(--sans)">${g}</svg>` }} />
       <div className="legend"><span><i style={{ borderColor: 'var(--blue)' }} />estimate (GMI)</span>{labs.length > 0 && <span><i style={{ borderColor: 'var(--red)', borderTopWidth: 6, width: 6, borderRadius: 3 }} />lab HbA1c</span>}</div>
       <div className="ana-stat" style={{ marginBottom: 12 }}>
         <div className="big">{fmt(last.pct, 1)} %<small>{fmt(E.toMmolMol(last.pct), 0)} mmol/mol   on {shortDate(last.d)}</small></div>
         <p>Mean glucose {weighted ? '(weighted) ' : ''}{fmt(last.mg / 18.016, 2)} mmol/L = {fmt(last.mg, 0)} mg/dl, from {last.n} day{last.n === 1 ? '' : 's'} with a value, {last.n30} of them in the last 30 days.</p>
-        {rl && re && <p>Lab HbA1c on {shortDate(rl.d)}: {fmt(rl.pct, 1)} %, estimate on that day {fmt(re.pct, 1)} %, difference {rl.pct - re.pct >= 0 ? '+' : '−'}{fmt(Math.abs(rl.pct - re.pct), 1)} percentage points.</p>}
+        {rl && re && <p>Lab HbA1c on {shortDate(rl.d)}: {fmt(rl.pct, 1)} %, GMI on that day {fmt(re.pct, 1)} %, difference {rl.pct - re.pct >= 0 ? '+' : '−'}{fmt(Math.abs(rl.pct - re.pct), 1)} percentage points.</p>}
         <p className="dim">GMI (%) = 3.31 + 0.02392 × mean glucose (mg/dl), Bergenstal et al. 2018. {weighted ? 'Days are weighted by 2^(−age/30) over 120 days, which reproduces the published split of about 50 % from the last 30 days, 40 % from days 31–90 and 10 % from days 91–120.' : 'Plain mean over the last 90 days.'} Needs at least 14 days with a value in the last 30. GMI was derived from continuous glucose monitoring; red cell lifespan differs between people, so lab values (red dots, from the Blood tab) are the reference.</p>
       </div>
     </Section>
@@ -323,6 +325,7 @@ function Insulin({ A, S, inPeriod }: { A: Any; S: E.EngineState; inPeriod: (d: s
   }
   return (
     <Section title="Insulin" aside="units per meal from the Food tab">
+      <div className="note">This describes doses already given. It is not a dose calculator; decisions about insulin belong with your diabetes team.</div>
       {chart && <div className="chart" dangerouslySetInnerHTML={{ __html: chart }} />}
       <div className="ana-stat" style={{ marginBottom: 12 }}>
         <div className="big">{fmt(avgDay, 1)} U<small>average per day from meal doses, {per.length} day{per.length === 1 ? '' : 's'}</small></div>

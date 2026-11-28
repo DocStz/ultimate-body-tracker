@@ -1,7 +1,7 @@
 import { addDays, dayDiff, hm } from '../lib/dates'
 import { ageAt } from '../lib/dates'
 
-export interface Profile { sex: 'male' | 'female'; birth_date: string; height_cm: number; hidden?: string[] }
+export interface Profile { sex: 'male' | 'female'; birth_date: string; height_cm: number; hidden?: string[]; shown?: string[] }
 export const DEFAULT_PROFILE: Profile = { sex: 'male', birth_date: '1990-01-01', height_cm: 175 }
 
 /** Age in completed years on a given day. */

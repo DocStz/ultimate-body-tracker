@@ -156,8 +156,9 @@ export function Encryption({ onClose }: { onClose: () => void }) {
           <Section title="End-to-end encryption">
             <div className="note">
               Your data will be readable only on your unlocked devices. A random data key encrypts every record; your passphrase locks that key,
-              and a recovery key, shown once, can unlock it too. Lose both, and nobody can read the data, including you.
+              and a recovery key, shown once, can unlock it too.
             </div>
+            <div className="note err" role="note"><b>There is no reset.</b> If you lose both the passphrase and the recovery key, your encrypted data is gone for good. Nobody can recover it: not you, not the operator, not support.</div>
             <div className="note">This step only creates the keys. Your data on the server stays as it is until you encrypt it under "Data on the server" below.</div>
             <div className="block"><button className="btn" onClick={() => { setStep(1); setErr(null) }}>Set up encryption</button></div>
           </Section>
@@ -165,7 +166,7 @@ export function Encryption({ onClose }: { onClose: () => void }) {
         {step === 1 && (
           <Section title="Step 1 of 3: passphrase">
             <form onSubmit={startSetup} className="block login-form">
-              <div className="note" style={{ padding: 0 }}>At least 5 random words, e.g. from a password manager. You type it once per device.</div>
+              <div className="note" style={{ padding: 0 }}>At least 5 random words, e.g. from a password manager. You type it once per device. Store it where you will still find it in a year.</div>
               <label>Passphrase<input type="password" autoComplete="new-password" value={p1} onChange={(e) => setP1(e.target.value)} /></label>
               <label>Repeat the passphrase<input type="password" autoComplete="new-password" value={p2} onChange={(e) => setP2(e.target.value)} /></label>
               {errLine}

@@ -52,7 +52,7 @@ export function anaVars(S: EngineState): AnaVar[] {
   const slp = (d: string) => S.days[d] && S.days[d].sleep
   const clock = (k: 'bed' | 'wake') => (d: string) => { const z = slp(d); if (!z || !z[k]) return null; const T = sleepTimes(z, d), v = k === 'bed' ? T.bedAbs : T.wakeAbs; return v == null ? null : v / 60 }
   const mid = (d: string) => { const T = sleepTimes(slp(d), d); return T.min == null ? null : (T.bedAbs! + T.min / 2) / 60 }
-  add('Blood', 'ehb', 'Estimated HbA1c (GMI, weighted)', '%', (() => { let cache: Map<string, number> | null = null; return (d: string) => { if (!cache) { const src = bgSource(S); cache = new Map(ehbSeries(src, true).map((p) => [p.d, p.pct])) } return cache.has(d) ? cache.get(d)! : null } })())
+  add('Blood', 'ehb', 'GMI, glucose management indicator (weighted)', '%', (() => { let cache: Map<string, number> | null = null; return (d: string) => { if (!cache) { const src = bgSource(S); cache = new Map(ehbSeries(src, true).map((p) => [p.d, p.pct])) } return cache.has(d) ? cache.get(d)! : null } })())
   add('Insulin', 'ins_day', 'Insulin per day (meal doses)', 'U', (d) => dayIns(S, d))
   add('Insulin', 'ins_c', 'Insulin per g carbs (day)', 'U/g', (d) => { const r = insRows(S, [d]), c = r.reduce((t, x) => t + x.c, 0); return r.length && c > 0 ? r.reduce((t, x) => t + x.u, 0) / c : null })
   add('Insulin', 'ins_p', 'Insulin per g protein (day)', 'U/g', (d) => { const r = insRows(S, [d]), p = r.reduce((t, x) => t + x.p, 0); return r.length && p > 0 ? r.reduce((t, x) => t + x.u, 0) / p : null })

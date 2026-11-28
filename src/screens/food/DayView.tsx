@@ -14,6 +14,7 @@ import { fmt, longDate, shortDate } from '../../lib/dates'
 import { randomId } from '../../data/uuid'
 import { FoodItemSheet, FoodRow } from './parts'
 import { FoodSearch } from './AddFood'
+import { useInsulinShown } from '../../day/visibility'
 
 /** Next to the Day chip: pick a logged day and add its foods to the day shown (meals kept). */
 export function CopyDayPick() {
@@ -53,6 +54,7 @@ export function DayFood({ sw, onEditFood }: { sw: React.ReactNode; onEditFood: (
   const { date } = useDate()
   const log = useFoodLog(date)
   const ins = useInsulin(date)
+  const insOn = useInsulinShown()
   const bgPre = useMealGlucose(date)
   const w = useFoodWriter()
   const confirm = useConfirm()
@@ -89,9 +91,9 @@ export function DayFood({ sw, onEditFood }: { sw: React.ReactNode; onEditFood: (
                   <label><span>BG before</span>
                     <NumInput step="0.1" min="0" label={`Blood glucose before ${label}`} width={72} value={bgPre[m] ?? null} onCommit={(v) => w.setMealGlucose(date, m, v)} />
                     <span className="unit">mmol/L</span></label>
-                  <label><span>Insulin</span>
+                  {insOn && <label><span>Insulin</span>
                     <NumInput step="0.5" min="0" label={`Insulin units for ${label}`} width={72} value={ins[m] ?? null} onCommit={(v) => w.setInsulin(date, m, v)} />
-                    <span className="unit">U</span></label>
+                    <span className="unit">U</span></label>}
                 </div>
                 {items.length ? items.map((e) => (
                   <FoodRow key={e.id} e={e} drag={drag}

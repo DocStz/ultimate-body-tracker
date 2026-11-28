@@ -20,7 +20,7 @@ It does not coach, nag, score or recommend. It tracks, calculates and shows. The
 - **Sport**: strength, cardio and mobility sessions with sets, reps, load, rest, RPE, and programmable session templates.
 - **Supplements**: morning/evening plan with weekday rules and on/off cycles, daily checklist, nutrients counted toward intake.
 - **Events**: caffeine (by drink), nicotine (by product), ketones, cold exposure, thermal sensation (ASHRAE scale), bowel movements, and user-defined events with count, amount, level or duration.
-- **Blood**: lab sheets with reference ranges, templates, a marker catalogue, and a GMI-based HbA1c estimate from daily glucose averages.
+- **Blood**: lab sheets with reference ranges, templates, a marker catalogue, and a glucose management indicator (GMI) calculated from daily glucose averages.
 - **Diet**: named diet sprints (loss, gain, maintenance) with a weight or body-fat goal, a forecast from Mifflin-St Jeor and your logged intake, and a review that back-calculates your real expenditure from the weight trend.
 - **Analysis**: any variable on either axis, time series with a second y-axis, Pearson and Spearman correlation with a plain-language reading and an honest confidence interval.
 - **Overview**: a desktop table of every day and every value, filterable, sortable, editable, with saved views and CSV export.
@@ -88,7 +88,7 @@ UBT is a tracking and visualisation tool. It is not a medical device and gives n
 ## Data sources and attribution
 
 - **Ciqual** food composition table © ANSES, published under the [Licence Ouverte / Open Licence 2.0 (Etalab)](https://www.etalab.gouv.fr/licence-ouverte-open-licence/); `public/ciqual.tsv` is a reduced extract.
-- Body fat: Jackson & Pollock 3-site equations with the Siri conversion. Basal rate: Mifflin-St Jeor. HbA1c estimate: Glucose Management Indicator (Bergenstal et al., 2018). Thermal sensation: ASHRAE 7-point scale with McIntyre preference. Nicotine uptake per cigarette after Benowitz.
+- Body fat: Jackson & Pollock 3-site equations with the Siri conversion. Basal rate: Mifflin-St Jeor. Glucose management indicator (GMI): Bergenstal et al., 2018. Thermal sensation: ASHRAE 7-point scale with McIntyre preference. Nicotine uptake per cigarette after Benowitz.
 - Fonts: Barlow and Barlow Condensed (SIL Open Font License) via Fontsource.
 
 ## Contributing

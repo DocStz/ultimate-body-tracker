@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Ruler } from '../components/Ruler'
 import { Section } from '../components/ui'
 import { useDayWriter, useProfile } from '../data/dayStore'
-import { DAY_VIS, EVENT_VIS, type VisGroup } from '../day/visibility'
+import { DAY_VIS, EVENT_VIS, INSULIN_KEY, useInsulinShown, type VisGroup } from '../day/visibility'
 import { customKey, useCustomDefs, useCustomWriter } from '../data/customEvents'
 
 /** Settings → Visible parameters: switch sections and single fields of the Day and Events tabs on or off. */
@@ -12,6 +12,13 @@ export function VisibleParams({ onClose }: { onClose: () => void }) {
   // local copies only after a change: until then, always show what the (asynchronously loaded) profile says
   const [hiddenLocal, setHidden] = useState<string[] | null>(null)
   const hidden = hiddenLocal ?? (Array.isArray(p.hidden) ? p.hidden : [])
+  const insOn = useInsulinShown()
+  const setInsulin = (show: boolean) => {
+    const n = hidden.filter((k) => k !== INSULIN_KEY), shown = (Array.isArray(p.shown) ? p.shown : []).filter((k) => k !== INSULIN_KEY)
+    const h = show ? n : [...n, INSULIN_KEY]
+    setHidden(h)
+    w.setProfile({ hidden: h, shown: show ? [...shown, INSULIN_KEY] : shown })
+  }
   const defs = useCustomDefs()
   const cw = useCustomWriter()
   const set = (key: string, show: boolean) => {
@@ -40,6 +47,12 @@ export function VisibleParams({ onClose }: { onClose: () => void }) {
       <div className="toolbar"><button className="btn ghost" onClick={onClose}>← Back to Settings</button></div>
       <div className="note">Switch off what you don't track. Hidden parameters keep their data: it stays in Analysis, Overview and the CSV export, and reappears when you switch it on again. The setting syncs to all your devices.</div>
       <Section title="Day tab">{DAY_VIS.map(group)}</Section>
+      <Section title="Food tab">
+        <label className="row" style={{ cursor: 'pointer' }}>
+          <span className="row-l">Insulin per meal<small className="sub">a field per meal and the Insulin section in Analysis</small></span>
+          <input type="checkbox" className="switch" aria-label="Show Insulin per meal" checked={insOn} onChange={(e) => setInsulin(e.target.checked)} />
+        </label>
+      </Section>
       <Section title="Events tab">{EVENT_VIS.map(group)}</Section>
       <Section title="Custom events" aside="your own events">
         {defs.filter((d) => !d.archived).length

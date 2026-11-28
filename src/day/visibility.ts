@@ -2,6 +2,19 @@
 // Hiding never deletes anything: values stay in the data, Analysis, Overview and the CSV export.
 import { EVENTS, GIRTHS, VITALS } from './config'
 import { useProfile } from '../data/dayStore'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { useAuth } from '../auth/AuthProvider'
+
+/** Off unless switched on. Insulin per meal is opt-in: shown when switched on in Visible parameters,
+ *  or when insulin has already been logged; switching it off hides it in any case. */
+export const INSULIN_KEY = 'food.insulin'
+export function useInsulinShown(): boolean {
+  const p = useProfile()
+  const { db } = useAuth()
+  const logged = useLiveQuery(async () => (db ? (await db.records.where('type').equals('meal_insulin').filter((r) => !r.deleted).count()) > 0 : false), [db])
+  if (Array.isArray(p.hidden) && p.hidden.includes(INSULIN_KEY)) return false
+  return (Array.isArray(p.shown) && p.shown.includes(INSULIN_KEY)) || !!logged
+}
 
 export interface VisGroup { key: string; label: string; fields?: [string, string][] }
 

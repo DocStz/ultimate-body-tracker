@@ -62,7 +62,7 @@ export function Blood() {
     return (
       <>
         <Ruler title="Blood templates" />{sw}
-        <div className="note">A template is a list of markers with units and reference ranges. “Use” starts a new bloodwork from it. Enter the reference ranges your laboratory prints on its reports.</div>
+        <div className="note">A template is a list of markers with units and reference ranges. “Use” starts a new bloodwork from it. Enter the reference ranges your laboratory prints on its reports. Values outside the reference range you entered are marked red.</div>
         {rows.length > 1 && sortBar}
         {rows.map((t) => <div key={t.id} data-rid={t.id}><Block b={t} tpl closed={!!closed[t.id]} toggle={() => setClosed({ ...closed, [t.id]: !closed[t.id] })} catalogue={catalogue} onUse={() => newBlood(t)} onSaveTpl={() => {}} /></div>)}
         <div className="toolbar">
