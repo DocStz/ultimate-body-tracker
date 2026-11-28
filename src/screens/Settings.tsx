@@ -19,6 +19,10 @@ import { today } from '../lib/dates'
 import { downloadBackup, downloadBlob } from '../lib/download'
 import { BUILD_TIME, isNativeApp } from '../lib/platform'
 
+const ISSUES_URL = 'https://github.com/DocStz/ultimate-body-tracker/issues/new/choose'
+const SUPPORT_MAIL = 'info@ubt.mobi'
+const linkBtn = { display: 'inline-flex', alignItems: 'center', textDecoration: 'none' } as const
+
 
 export function Settings() {
   const { session, db } = useAuth()
@@ -148,6 +152,14 @@ export function Settings() {
         <div className="kv"><span>Version built</span><b>{BUILD_TIME ? new Date(BUILD_TIME).toLocaleString() : 'unknown'}</b></div>
       </Section>
 
+      <Section title="Report a problem">
+        <div className="note">Something wrong, missing or unclear? Report it on GitHub (free account needed), or by email. Please describe what you did, what you expected and what happened. A screenshot helps; cover any values you do not want to share. Never send passwords or your recovery key.</div>
+        <div className="block" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          <a className="btn ghost" style={linkBtn} href={ISSUES_URL} target={isNativeApp ? undefined : '_blank'} rel="noopener noreferrer">Report on GitHub</a>
+          <a className="btn ghost" style={linkBtn} href={mailtoReport()}>Email {SUPPORT_MAIL}</a>
+        </div>
+      </Section>
+
       <Section title="Export">
         <div className="note">Download all data stored on this device as a JSON file. Keep a copy outside the app once a month.</div>
         <div className="block" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -195,4 +207,22 @@ export function Settings() {
       </Section>
     </>
   )
+}
+
+/** a pre-filled email with the facts a bug report needs; nothing personal beyond what the user adds */
+function mailtoReport(): string {
+  const built = BUILD_TIME ? new Date(BUILD_TIME).toISOString() : 'unknown'
+  const body = [
+    'What I did:',
+    '',
+    'What I expected:',
+    '',
+    'What happened instead:',
+    '',
+    '---',
+    `Running as: ${isNativeApp ? 'Android app' : 'Web app'}`,
+    `Version built: ${built}`,
+    `Browser: ${navigator.userAgent}`,
+  ].join('\n')
+  return `mailto:${SUPPORT_MAIL}?subject=${encodeURIComponent('UBT problem report')}&body=${encodeURIComponent(body)}`
 }
