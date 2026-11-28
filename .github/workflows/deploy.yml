@@ -1,0 +1,35 @@
+name: Deploy app
+ 
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+ 
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+ 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+ 
+      - name: Install dependencies
+        run: npm ci
+ 
+      - name: Build
+        run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+ 
+      - name: Upload to webspace (FTPS)
+        env:
+          LFTP_PASSWORD: ${{ secrets.DEPLOY_FTP_PASSWORD }}
+          FTP_USER: ${{ secrets.DEPLOY_FTP_USER }}
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+          lftp -c "set cmd:fail-exit yes; set ftp:ssl-force true; set ftp:ssl-protect-data true; open --env-password -u $FTP_USER ftp://$FTP_HOST; cls ubt-deploy-target.txt; mirror --reverse --verbose dist/assets/ /assets/; mirror --reverse --delete --verbose --exclude-glob assets/ dist/ /"

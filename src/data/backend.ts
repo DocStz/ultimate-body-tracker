@@ -1,0 +1,219 @@
+// The ONLY module that talks to Supabase.
+// In version 2 (own Hono back end), only this file gets replaced.
+import { createClient, type Session } from '@supabase/supabase-js'
+import { dateOf, type RecordType, type TrackedRecord } from './types'
+import { isSealed, type SealedPayload } from '../crypto/e2ee'
+import { WEB_ORIGIN } from '../lib/platform'
+
+// Invitation and password-reset links arrive with "type=invite" or "type=recovery" in the address.
+// Read it before the Supabase client consumes and clears the address.
+export const initialLinkType: string | null = (() => {
+  try {
+    const m = (window.location.hash + '&' + window.location.search).match(/[#&?]type=(invite|recovery)/)
+    return m ? m[1] : null
+  } catch {
+    return null
+  }
+})()
+
+const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
+const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined
+
+export const configError =
+  !url || !key
+    ? 'Configuration missing: VITE_SUPABASE_URL or VITE_SUPABASE_PUBLISHABLE_KEY is not set. See .env.example.'
+    : null
+
+const supabase = configError
+  ? null
+  : createClient(url!, key!, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+    })
+
+function client() {
+  if (!supabase) throw new Error(configError ?? 'Supabase not configured')
+  return supabase
+}
+
+// ---------- Authentication ----------
+export async function getSession(): Promise<Session | null> {
+  if (!supabase) return null
+  const { data } = await supabase.auth.getSession()
+  return data.session
+}
+
+export function onAuthChange(cb: (session: Session | null, event?: string) => void): () => void {
+  if (!supabase) return () => {}
+  const { data } = supabase.auth.onAuthStateChange((event, session) => cb(session, event))
+  return () => data.subscription.unsubscribe()
+}
+
+/** set a new password for the signed-in user (after an invitation or a reset link) */
+export async function updatePassword(password: string): Promise<string | null> {
+  const { error } = await client().auth.updateUser({ password })
+  return error ? error.message : null
+}
+
+/** send a password-reset link; the link leads back to this app */
+export async function requestPasswordReset(email: string): Promise<string | null> {
+  const { error } = await client().auth.resetPasswordForEmail(email, { redirectTo: WEB_ORIGIN })
+  return error ? error.message : null
+}
+
+export async function signIn(email: string, password: string): Promise<string | null> {
+  const { error } = await client().auth.signInWithPassword({ email, password })
+  if (!error) return null
+  const m = error.message.toLowerCase()
+  if (m.includes('invalid login')) return 'Email or password is incorrect.'
+  if (m.includes('fetch')) return 'No connection to the server. Check your internet connection.'
+  return error.message
+}
+
+export async function signOut(): Promise<void> {
+  await client().auth.signOut()
+}
+
+// ---------- Sync ----------
+const PAGE = 1000
+
+/** A row exactly as the server stores it. For encrypted accounts: id = keyed ID, type = 'enc', payload = ciphertext. */
+export interface ServerRow {
+  id: string
+  type: RecordType | 'enc'
+  payload: Record<string, unknown> | SealedPayload
+  schema_version: number
+  client_updated_at: string
+  deleted: boolean
+}
+/** the same row as the server returns it, with its own timestamp */
+type RecordRow = ServerRow & { server_updated_at: string }
+
+/** A pulled row in local shape: a readable record, or (type 'enc') a sealed one whose payload is ciphertext. */
+export type PulledRow = Omit<TrackedRecord, 'type' | 'payload'> & { type: RecordType | 'enc'; payload: Record<string, unknown> | SealedPayload }
+
+/** A pulled row that is readable, as a local record; null for a sealed row. */
+export const asPlain = (r: PulledRow): TrackedRecord | null => (r.type === 'enc' || isSealed(r.payload) ? null : (r as TrackedRecord))
+
+const fromRow = (row: RecordRow): PulledRow => ({
+  id: row.id, type: row.type, payload: row.payload, schemaVersion: row.schema_version,
+  clientUpdatedAt: new Date(row.client_updated_at).toISOString(), serverUpdatedAt: row.server_updated_at, deleted: row.deleted, dirty: 0,
+  date: isSealed(row.payload) ? undefined : dateOf(row.payload),
+})
+
+/** Upload rows. The server ignores edits older than what it already has. */
+export async function pushRows(rows: ServerRow[]): Promise<void> {
+  if (rows.length === 0) return
+  const { error } = await client().from('records').upsert(rows, { onConflict: 'id' })
+  if (error) {
+    // 42501 = row-level security: the request did not arrive as this signed-in user (sign-in expired or lost)
+    if (error.code === '42501' || /row-level security/i.test(error.message)) {
+      throw new Error('Upload refused: the server no longer recognised your sign-in. Reload the app (sign in again if asked) and repeat. No data was lost.')
+    }
+    throw new Error(`Upload failed: ${error.message}`)
+  }
+}
+
+/** Makes sure the sign-in is valid for the next minutes; renews it if it expires soon. Used before long runs. */
+export async function ensureFreshSession(): Promise<void> {
+  const { data } = await client().auth.getSession()
+  const s = data.session
+  if (!s) throw new Error('You are signed out. Sign in again and repeat.')
+  const left = (s.expires_at ?? 0) * 1000 - Date.now()
+  if (left < 10 * 60 * 1000) {
+    const r = await client().auth.refreshSession()
+    if (r.error || !r.data.session) throw new Error('Your sign-in could not be renewed. Reload the app, sign in again and repeat.')
+  }
+}
+
+export const plainRow = (r: TrackedRecord): ServerRow => ({
+  id: r.id,
+  type: r.type,
+  payload: r.payload,
+  schema_version: r.schemaVersion,
+  client_updated_at: r.clientUpdatedAt,
+  deleted: r.deleted,
+})
+
+/** One record straight from the server, with its timestamps (null if missing or offline). */
+export async function fetchRecord(id: string): Promise<PulledRow | null> {
+  try {
+    const { data, error } = await client().from('records').select('id, type, payload, schema_version, client_updated_at, server_updated_at, deleted').eq('id', id).maybeSingle()
+    if (error || !data) return null
+    return fromRow(data as RecordRow)
+  } catch {
+    return null
+  }
+}
+
+/** Rows of this account on the server: encrypted, and readable (everything except encrypted rows and the key envelope). */
+export async function countServerRows(): Promise<{ encrypted: number; readable: number }> {
+  const enc = await client().from('records').select('id', { count: 'exact', head: true }).eq('type', 'enc')
+  if (enc.error) throw new Error(`Count failed: ${enc.error.message}`)
+  const plain = await client().from('records').select('id', { count: 'exact', head: true }).not('type', 'in', '(enc,key_envelope)')
+  if (plain.error) throw new Error(`Count failed: ${plain.error.message}`)
+  return { encrypted: enc.count ?? 0, readable: plain.count ?? 0 }
+}
+
+/** Deletes this account's readable rows on the server. The database function refuses if there are
+ *  fewer encrypted rows than readable ones, so it can never remove data that has no encrypted copy. */
+export async function purgeReadableRows(): Promise<number> {
+  const { data, error } = await client().rpc('purge_plain_records')
+  if (error) {
+    if (/function .*purge_plain_records|could not find the function/i.test(error.message)) throw new Error('The database function purge_plain_records is missing. Run the SQL from the package notes in Supabase first.')
+    throw new Error(`Removing readable rows failed: ${error.message}`)
+  }
+  return (data as number) ?? 0
+}
+
+/** Download everything the server stored at or after `since` (ISO time), oldest first. */
+export async function pullRecords(since: string | null): Promise<PulledRow[]> {
+  const out: PulledRow[] = []
+  for (let from = 0; ; from += PAGE) {
+    let q = client()
+      .from('records')
+      .select('id, type, payload, schema_version, client_updated_at, server_updated_at, deleted')
+      .order('server_updated_at', { ascending: true })
+      .order('id', { ascending: true })
+      .range(from, from + PAGE - 1)
+    if (since) q = q.gte('server_updated_at', since)
+    const { data, error } = await q
+    if (error) throw new Error(`Download failed: ${error.message}`)
+    const rows = (data ?? []) as RecordRow[]
+    for (const row of rows) out.push(fromRow(row))
+    if (rows.length < PAGE) break
+  }
+  return out
+}
+
+/** Read one record straight from the server (null if it does not exist or the device is offline). */
+export async function fetchRecordPayload(id: string): Promise<Record<string, unknown> | null> {
+  try {
+    const { data, error } = await client().from('records').select('payload, deleted').eq('id', id).maybeSingle()
+    if (error || !data || data.deleted) return null
+    return data.payload as Record<string, unknown>
+  } catch {
+    return null
+  }
+}
+
+// ---------- Android app download (private storage bucket) ----------
+const APK_BUCKET = 'android', APK_OBJECT = 'ubt-latest.apk', APK_META = 'latest.json'
+export interface AndroidRelease { versionCode: number; versionName: string; built: string; commit?: string }
+
+/** Info about the newest APK in the bucket, or null if there is none yet (or offline). */
+export async function latestAndroidRelease(): Promise<AndroidRelease | null> {
+  try {
+    const { data, error } = await client().storage.from(APK_BUCKET).download(APK_META)
+    if (error || !data) return null
+    return JSON.parse(await data.text()) as AndroidRelease
+  } catch {
+    return null
+  }
+}
+
+/** A download link for the newest APK, valid for 10 minutes and only for signed-in users. */
+export async function androidDownloadUrl(fileName: string): Promise<string> {
+  const { data, error } = await client().storage.from(APK_BUCKET).createSignedUrl(APK_OBJECT, 600, { download: fileName })
+  if (error || !data) throw new Error(`No download available: ${error?.message ?? 'unknown error'}`)
+  return data.signedUrl
+}

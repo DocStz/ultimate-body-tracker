@@ -1,0 +1,19 @@
+node_modules
+dist
+dev-dist
+.env.local
+.env.*.local
+*.log
+.DS_Store
+Thumbs.db
+
+# Android signing keys and builds: never in the repository
+*.jks
+*.keystore
+android/app/release/
+*.apk
+*.aab
+
+# Local IDE and Kotlin compiler caches (contain local paths)
+.idea/
+.kotlin/

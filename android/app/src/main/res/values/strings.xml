@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Ultimate Body Tracker</string>
+    <string name="title_activity_main">Ultimate Body Tracker</string>
+    <string name="package_name">app.ubt.tracker</string>
+    <string name="custom_url_scheme">app.ubt.tracker</string>
+</resources>

@@ -1,0 +1,97 @@
+name: Android release
+
+# Builds and signs the Android app after every push that changes the app, and stores it in the
+# PRIVATE Supabase Storage bucket "android". Signed-in users download it via Settings -> Android app
+# (a link valid for 10 minutes). Nothing is published on GitHub or on the website.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'android/**'
+      - 'index.html'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'capacitor.config.ts'
+      - 'vite.config.ts'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: android-release
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web app
+        run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_WEB_ORIGIN: ${{ vars.VITE_WEB_ORIGIN }}
+
+      - name: Copy web app into the Android project
+        run: npx cap sync android
+
+      - name: Build and sign APK
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          UBT_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          UBT_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          UBT_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          export UBT_KEYSTORE_PATH="$RUNNER_TEMP/ubt-release.jks"
+          echo "$KEYSTORE_B64" | base64 -d > "$UBT_KEYSTORE_PATH"
+          export UBT_VERSION_CODE=$(( GITHUB_RUN_NUMBER + 1 ))
+          export UBT_VERSION_NAME="1.0.${GITHUB_RUN_NUMBER}"
+          echo "UBT_VERSION_CODE=$UBT_VERSION_CODE" >> "$GITHUB_ENV"
+          echo "UBT_VERSION_NAME=$UBT_VERSION_NAME" >> "$GITHUB_ENV"
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+          rm -f "$UBT_KEYSTORE_PATH"
+          APK=app/build/outputs/apk/release/app-release.apk
+          test -f "$APK" || { echo "::error::No signed APK produced (check the four ANDROID_* secrets)"; exit 1; }
+          # print the signing certificate: it must be the same in every run
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "$APK" | grep -i "SHA-256" || true
+          cp "$APK" "$GITHUB_WORKSPACE/ubt-latest.apk"
+
+      - name: Upload to the private bucket
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          set -euo pipefail
+          printf '{"versionCode":%s,"versionName":"%s","built":"%s","commit":"%s"}' \
+            "$UBT_VERSION_CODE" "$UBT_VERSION_NAME" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${GITHUB_SHA::7}" > latest.json
+          up() {
+            code=$(curl -sS -o resp.txt -w '%{http_code}' -X POST "$SUPABASE_URL/storage/v1/object/android/$1" \
+              -H "apikey: $SERVICE_KEY" -H "x-upsert: true" -H "Content-Type: $2" -H "Cache-Control: no-cache" \
+              --data-binary @"$1")
+            if [ "$code" != "200" ]; then echo "::error::Upload of $1 failed ($code): $(cat resp.txt)"; exit 1; fi
+            echo "$1 uploaded"
+          }
+          up ubt-latest.apk application/vnd.android.package-archive
+          up latest.json application/json
+          echo "Version $UBT_VERSION_NAME (code $UBT_VERSION_CODE) is available under Settings -> Android app."

@@ -1,0 +1,51 @@
+import { useState, type FormEvent } from 'react'
+import { configError, requestPasswordReset, signIn } from '../data/backend'
+
+export function Login() {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState<string | null>(configError)
+  const [busy, setBusy] = useState(false)
+  const [forgot, setForgot] = useState(false)
+  const [sent, setSent] = useState(false)
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    if (forgot) {
+      const err = await requestPasswordReset(email.trim())
+      if (err) setError(err); else { setSent(true); setError(null) }
+    } else setError(await signIn(email.trim(), password))
+    setBusy(false)
+  }
+
+  return (
+    <div className="login">
+      <div className="login-mark" aria-hidden="true">
+        <span /><span /><span />
+      </div>
+      <h1 className="login-title">Ultimate Body Tracker</h1>
+      <form onSubmit={submit} className="login-form">
+        <label>
+          Email
+          <input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        </label>
+        {!forgot && (
+          <label>
+            Password
+            <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+          </label>
+        )}
+        {error && <p className="login-err" role="alert">{error}</p>}
+        {sent && <p className="login-note" style={{ margin: 0 }} role="status">If this address has an account, a link to set a new password is on its way. Check your inbox and spam folder.</p>}
+        <button type="submit" className="btn login-btn" disabled={busy || !!configError}>
+          {busy ? (forgot ? 'Sending…' : 'Signing in…') : forgot ? 'Send reset link' : 'Sign in'}
+        </button>
+        <button type="button" className="btn ghost login-btn" onClick={() => { setForgot(!forgot); setSent(false); setError(null) }}>
+          {forgot ? 'Back to sign in' : 'Forgot password?'}
+        </button>
+      </form>
+      <p className="login-note">Access by invitation only.</p>
+    </div>
+  )
+}
