@@ -17,3 +17,8 @@ android/app/release/
 # Local IDE and Kotlin compiler caches (contain local paths)
 .idea/
 .kotlin/
+
+# Personal data exports and correction files: never in the repository
+ubt-export-*
+ubt-before-restore-*
+ubt-corrections*
