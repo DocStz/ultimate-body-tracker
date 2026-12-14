@@ -5,16 +5,19 @@ import { useProfile } from '../data/dayStore'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useAuth } from '../auth/AuthProvider'
 
-/** Off unless switched on. Insulin per meal is opt-in: shown when switched on in Visible parameters,
- *  or when insulin has already been logged; switching it off hides it in any case. */
+/** Optional per-meal fields of the Food tab: off unless switched on in Visible parameters, or shown
+ *  when values of that kind already exist; switching it off hides it in any case. */
 export const INSULIN_KEY = 'food.insulin'
-export function useInsulinShown(): boolean {
+export const MEAL_BG_KEY = 'food.bg'
+function useMealFieldShown(key: string, type: string): boolean {
   const p = useProfile()
   const { db } = useAuth()
-  const logged = useLiveQuery(async () => (db ? (await db.records.where('type').equals('meal_insulin').filter((r) => !r.deleted).count()) > 0 : false), [db])
-  if (Array.isArray(p.hidden) && p.hidden.includes(INSULIN_KEY)) return false
-  return (Array.isArray(p.shown) && p.shown.includes(INSULIN_KEY)) || !!logged
+  const logged = useLiveQuery(async () => (db ? (await db.records.where('type').equals(type).filter((r) => !r.deleted).count()) > 0 : false), [db, type])
+  if (Array.isArray(p.hidden) && p.hidden.includes(key)) return false
+  return (Array.isArray(p.shown) && p.shown.includes(key)) || !!logged
 }
+export const useInsulinShown = () => useMealFieldShown(INSULIN_KEY, 'meal_insulin')
+export const useMealBgShown = () => useMealFieldShown(MEAL_BG_KEY, 'meal_glucose')
 
 export interface VisGroup { key: string; label: string; fields?: [string, string][] }
 
