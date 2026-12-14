@@ -46,3 +46,32 @@ jobs:
             FILES="$FILES $MONTHLY"
           fi
           lftp -c "set cmd:fail-exit yes; set ftp:ssl-force true; set ftp:ssl-protect-data true; open --env-password -u $FTP_USER ftp://$FTP_HOST; mput $FILES"
+
+      - name: Delete monthly backups older than 90 days
+        env:
+          TZ: Europe/Berlin
+          LFTP_PASSWORD: ${{ secrets.BACKUP_FTP_PASSWORD }}
+          FTP_USER: ${{ secrets.BACKUP_FTP_USER }}
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+        run: |
+          # no backup is kept longer than 90 days (privacy notice, section 8): the daily files overwrite each other
+          # within a week, so only the monthly archives need pruning. Only names of exactly this form are touched.
+          CONNECT="set cmd:fail-exit yes; set ftp:ssl-force true; set ftp:ssl-protect-data true; open --env-password -u $FTP_USER ftp://$FTP_HOST"
+          LIST=$(lftp -c "$CONNECT; cls -1")
+          NOW=$(date +%s)
+          OLD=""
+          for f in $LIST; do
+            case "$f" in
+              bt-monthly-[0-9][0-9][0-9][0-9]-[0-9][0-9].tar.gz.age) ;;
+              *) continue ;;
+            esac
+            month=${f#bt-monthly-}; month=${month%.tar.gz.age}
+            made=$(date -d "$month-01" +%s) || continue
+            if [ $(( (NOW - made) / 86400 )) -ge 90 ]; then OLD="$OLD $f"; fi
+          done
+          if [ -n "$OLD" ]; then
+            echo "Deleting monthly backups older than 90 days:$OLD"
+            lftp -c "$CONNECT; rm$OLD"
+          else
+            echo "No monthly backup is older than 90 days."
+          fi
