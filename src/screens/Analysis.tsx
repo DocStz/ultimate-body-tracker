@@ -105,7 +105,7 @@ export function Analysis() {
           {D.map((z) => z && z.p)}
           {!D[1] && <p>{vs[1].label} has no values in this period.</p>}
           <p className="dim">Two lines that rise or fall together over weeks will correlate whether or not they are linked. For the stricter test, put one of them on the X axis and switch to “Daily changes”.</p>
-          <button className="btn ghost" style={{ marginTop: 10 }} onClick={() => setA({ x: y, y: y2, y2: 'none', ax: {} })}>Analyse these two against each other</button>
+          <button className="btn ghost" style={{ marginTop: 10 }} onClick={() => setA({ x: y, y: y2, y2: 'none', ax: {}, prev: { ...A, prev: null } })}>Analyse these two against each other</button>
         </>
       )
     }
@@ -179,7 +179,10 @@ export function Analysis() {
   return (
     <>
       <Ruler title="Analysis" />
-      <div className="toolbar">{chips('src', [['mine', 'My data'], ['demo', 'Example data']])}</div>
+      <div className="toolbar">
+        {chips('src', [['mine', 'My data'], ['demo', 'Example data']])}
+        {A.prev && !isTime && <button className="btn ghost" onClick={() => setA0((n: Any) => { const r = { ...n.prev, prev: null }; uiSet('ana', r); return r })}>← Back to the time view</button>}
+      </div>
       {A.src === 'demo' && <div className="banner">Invented example data, 75 days. None of it is yours and nothing is saved.</div>}
       <div className="ana-ctl">
         <div className="ana-xy">
