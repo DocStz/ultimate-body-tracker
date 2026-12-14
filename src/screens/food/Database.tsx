@@ -51,7 +51,12 @@ export function FoodDb({ openId, onOpened, onBack }: { openId?: string | null; o
           )
         }) : (
           <div className="empty" style={{ paddingTop: 12 }}>
-            {ql ? 'None of your foods matches.' : <>Your food list is empty. <button className="btn ghost" style={{ marginTop: 8 }} onClick={() => w.seedFoods()}>Add 32 starter foods</button></>}
+            {ql ? 'None of your foods matches.' : 'Your food list is empty.'}
+          </div>
+        )}
+        {!ql && foods.every((f) => f.is_caffeine_drink) && (
+          <div className="empty" style={{ paddingTop: 12 }}>
+            {foods.length ? 'Only the caffeine drinks so far. ' : null}<button className="btn ghost" style={{ marginTop: 8 }} onClick={() => w.seedFoods()}>Add starter foods</button>
           </div>
         )}
       </div>

@@ -6,7 +6,7 @@ import type { LocalDb } from './localDb'
 import type { TrackedRecord } from './types'
 import { deleteRecord, patchRecord, saveMany, saveRecord } from './repo'
 import { randomId, stableId } from './uuid'
-import { MEALS, SEED, BEV_ORDER, mealFor, needsEntry } from '../food/config'
+import { MEALS, SEED, BEV_ORDER, mealFor, needsEntry, seedPayload } from '../food/config'
 import { snapshot, sumItems, type Food, type FoodItem } from '../food/nutrition'
 import { addDays } from '../lib/dates'
 
@@ -190,12 +190,11 @@ export function useFoodWriter() {
       return id
     },
     async deleteFood(id: string) { await deleteRecord(need(), id) },
+    /** adds the starter foods the list does not hold yet (by name), so the caffeine drinks are never doubled */
     async seedFoods() {
-      await saveMany(need(), SEED.map(([name, k, p, c, f, portion, fb, sa, caf]) => ({
-        id: randomId(), type: 'food' as const,
-        payload: { name, kcal_per_100g: k, protein_per_100g: p, carbs_per_100g: c, fat_per_100g: f, fibre_per_100g: fb, salt_per_100g: sa,
-          caffeine_per_100g: caf, is_caffeine_drink: BEV_ORDER.includes(name), default_portion_g: portion, is_favourite: false, use_count: 0, source: 'manual' },
-      })))
+      const d = need()
+      const have = new Set((await d.records.where('type').equals('food').toArray()).filter(live).map((r) => String(r.payload.name ?? '').trim().toLowerCase()))
+      await saveMany(d, SEED.filter((row) => !have.has(row[0].toLowerCase())).map((row) => ({ id: randomId(), type: 'food' as const, payload: seedPayload(row) })))
     },
     /** pulling a Ciqual entry copies it into the user's own list; from then on it is theirs to edit */
     async importCiqual(x: { n: string; k: number; p: number; c: number; f: number; fb: number; sa: number; code: string }, foods: FoodRec[]): Promise<FoodRec> {
