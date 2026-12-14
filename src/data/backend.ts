@@ -16,6 +16,23 @@ export const initialLinkType: string | null = (() => {
   }
 })()
 
+/** What the server says after a link from an email was opened and no sign-in follows from it: for example that the
+ *  first of the two confirmations of an email change was received, or that a link has expired. Read at start,
+ *  like the link type above. */
+export const initialLinkMessage: { text: string; error: boolean } | null = (() => {
+  try {
+    const h = new URLSearchParams(window.location.hash.replace(/^#/, '')), q = new URLSearchParams(window.location.search)
+    const err = h.get('error_description') ?? q.get('error_description')
+    const msg = h.get('message') ?? q.get('message')
+    if (err) return { text: /invalid or has expired/i.test(err) ? 'This link is no longer valid: it was already used or has expired. Request a new one.' : err, error: true }
+    if (!msg) return null
+    if (/confirm link sent to the other email/i.test(msg)) return { text: 'First confirmation received. Now open the link in the email sent to your other address. Your address changes only after both links were opened; until then you sign in with the old address.', error: false }
+    return { text: msg, error: false }
+  } catch {
+    return null
+  }
+})()
+
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined
 
@@ -51,7 +68,8 @@ export function onAuthChange(cb: (session: Session | null, event?: string) => vo
 /** set a new password for the signed-in user (after an invitation or a reset link) */
 export async function updatePassword(password: string): Promise<string | null> {
   const { error } = await client().auth.updateUser({ password })
-  return error ? error.message : null
+  if (!error) return null
+  return /session missing|session_not_found|jwt expired|invalid jwt/i.test(error.message) ? 'Your sign-in on this device is no longer valid. Reload the app, sign in again and repeat.' : error.message
 }
 
 /** send a password-reset link; the link leads back to this app */
@@ -79,12 +97,15 @@ export async function signOutLocal(): Promise<void> {
 }
 
 const offline = (m: string) => /fetch|network/i.test(m)
+/** the sign-in this window holds is gone, for example after an email change was confirmed in another window */
+const STALE_SIGN_IN = 'Your sign-in on this device is no longer valid. Reload the app, sign in again and repeat.'
 
 /** Ask for a new sign-in address. Supabase sends a confirmation link; the address changes when it is opened. */
 export async function requestEmailChange(email: string): Promise<string | null> {
   const { error } = await client().auth.updateUser({ email }, { emailRedirectTo: WEB_ORIGIN })
   if (!error) return null
   const m = error.message
+  if (/session missing|session_not_found|jwt expired|invalid jwt/i.test(m)) return STALE_SIGN_IN
   if (/already.*registered|already.*exists|email_exists/i.test(m)) return 'This address already has an account.'
   if (/rate limit|too many|security purposes/i.test(m)) return 'Too many emails in a short time. Wait a few minutes and try again.'
   if (offline(m)) return 'No connection to the server. Check your internet connection.'

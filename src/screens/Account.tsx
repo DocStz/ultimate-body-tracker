@@ -37,9 +37,9 @@ export function ChangeEmail({ onClose }: { onClose: () => void }) {
       {sentTo ? (
         <>
           <p className="login-note" style={{ marginTop: 0 }} role="status">
-            A confirmation link is on its way to {sentTo}. If your account asks for both addresses, a second link goes to {current}. Your address changes only once the links are opened; until then you sign in with {current}.
+            Two emails are on their way: one to {sentTo} and one to {current}. Open the link in BOTH. Your address changes only after the second link was opened; until then you sign in with {current}.
           </p>
-          <p className="login-note">Nothing arrives? Check the spam folder, and that the new address is spelled correctly.</p>
+          <p className="login-note">Only one email? If both addresses reach the same inbox, your mail program may show the two as one conversation. Otherwise check the spam folder, and that the new address is spelled correctly.</p>
           <button type="button" className="btn login-btn" style={{ marginTop: 16 }} onClick={onClose}>Back to Settings</button>
         </>
       ) : (

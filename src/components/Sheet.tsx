@@ -49,5 +49,6 @@ export function toast(msg: string) {
   t.textContent = msg
   t.className = 'show'
   window.clearTimeout(toastTimer)
-  toastTimer = window.setTimeout(() => { t!.className = '' }, 3500)
+  // long messages stay long enough to be read
+  toastTimer = window.setTimeout(() => { t!.className = '' }, Math.max(3500, msg.length * 70))
 }

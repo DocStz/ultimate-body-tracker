@@ -9,7 +9,7 @@ import { SetPassword } from './screens/SetPassword'
 import { Consent } from './screens/Consent'
 import { useConsent } from './data/consentStore'
 import { useSyncState } from './data/sync'
-import { initialLinkType } from './data/backend'
+import { initialLinkMessage, initialLinkType } from './data/backend'
 import { toast } from './components/Sheet'
 import { Settings } from './screens/Settings'
 import { Day } from './screens/Day'
@@ -33,7 +33,9 @@ function Gate() {
   const uid = session?.user.id
   useEffect(() => { if (uid) loadDeviceKeys(uid) }, [uid])
   // arrived through the confirmation link of an email change: say what happened
-  useEffect(() => { if (uid && initialLinkType === 'email_change') toast('Email change confirmed. If a second link went to your other address, open that one too.') }, [uid])
+  useEffect(() => { if (uid && initialLinkType === 'email_change') toast('Your email address was changed.') }, [uid])
+  // signed in while a link reported something (first of two confirmations, expired link): the sign-in screen is not shown, so say it here
+  useEffect(() => { if (uid && initialLinkMessage) toast(initialLinkMessage.text) }, [uid])
   // has this device ever finished a sync? if not, the key envelope may still be on its way from the server
   const everSynced = useLiveQuery(async () => (db ? !!(await db.meta.get('pullCursor')) : false), [db])
   if (loading) return <div className="loading" aria-busy="true">Loading…</div>

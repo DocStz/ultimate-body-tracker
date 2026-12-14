@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { configError, requestPasswordReset, signIn } from '../data/backend'
+import { configError, initialLinkMessage, requestPasswordReset, signIn } from '../data/backend'
 import { takeDeletedFlag } from '../data/account'
 
 export function Login() {
@@ -27,6 +27,7 @@ export function Login() {
         <span /><span /><span />
       </div>
       <h1 className="login-title">Ultimate Body Tracker</h1>
+      {initialLinkMessage && <p className={initialLinkMessage.error ? 'login-err' : 'login-note'} style={{ marginTop: 0, marginBottom: 16 }} role="status">{initialLinkMessage.text}</p>}
       {deleted && <p className="login-note" style={{ marginTop: 0, marginBottom: 16 }} role="status">Your account and all its data were deleted.</p>}
       <form onSubmit={submit} className="login-form">
         <label>
