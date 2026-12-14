@@ -1,21 +1,27 @@
 import { useState } from 'react'
-import { NOTE, NOTE_VERSION } from '../legal/testerNote'
+import { IMPRINT_URL, NOTE, NOTE_VERSION, PRIVACY_URL } from '../legal/notice'
 import { useConsentWriter, type Consent as ConsentT } from '../data/consentStore'
 import { syncNow } from '../data/sync'
 import { signOut } from '../data/backend'
 import { Chip } from '../components/ui'
+import { DeleteAccount } from './Account'
+import { isNativeApp } from '../lib/platform'
 
 const md = (t: string) => t.split(/(\*\*[^*]+\*\*)/g).map((p, i) => (p.startsWith('**') ? <b key={i}>{p.slice(2, -2)}</b> : <span key={i}>{p}</span>))
+const ext = { target: isNativeApp ? undefined : '_blank', rel: 'noopener noreferrer' } as const
 
-/** The tester note with a checkbox. As a gate (before the account can be used) or read-only (from Settings). */
+/** The short notice with its two boxes. As a gate (before the account can be used) or read-only (from Settings). */
 export function Consent({ given, onClose }: { given?: ConsentT | null; onClose?: () => void }) {
   const [lang, setLang] = useState<'de' | 'en'>(given?.lang === 'en' || (!given && !navigator.language.toLowerCase().startsWith('de')) ? 'en' : 'de')
   const [ok, setOk] = useState(false)
+  const [age, setAge] = useState(false)
   const [busy, setBusy] = useState(false)
   const [declined, setDeclined] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const save = useConsentWriter()
   const N = NOTE[lang]
   const readOnly = !!onClose
+  if (deleting) return <DeleteAccount onClose={() => setDeleting(false)} />
   return (
     <div className="note-page">
       <div className="login-mark" aria-hidden="true"><span /><span /><span /></div>
@@ -30,6 +36,9 @@ export function Consent({ given, onClose }: { given?: ConsentT | null; onClose?:
           {items.length > 1 ? <ul>{items.map((t) => <li key={t}>{md(t)}</li>)}</ul> : <p>{md(items[0])}</p>}
         </section>
       ))}
+      <p style={{ marginTop: 14 }}>
+        <a href={PRIVACY_URL} {...ext}>{N.privacy}</a>{'  ·  '}<a href={IMPRINT_URL} {...ext}>{N.imprint}</a>
+      </p>
       <p className="note-ver">{lang === 'de' ? 'Fassung vom' : 'Version of'} {NOTE_VERSION}</p>
       {readOnly ? (
         <>
@@ -40,6 +49,8 @@ export function Consent({ given, onClose }: { given?: ConsentT | null; onClose?:
         <>
           <p className="note-given">{N.declined}</p>
           <button className="btn ghost login-btn" onClick={() => signOut()}>{lang === 'de' ? 'Abmelden' : 'Sign out'}</button>
+          <button className="btn danger login-btn" style={{ marginTop: 8 }} onClick={() => setDeleting(true)}>{N.deleteAccount}</button>
+          <button className="btn ghost login-btn" style={{ marginTop: 8 }} onClick={() => setDeclined(false)}>{lang === 'de' ? 'Zurück' : 'Back'}</button>
         </>
       ) : (
         <>
@@ -47,7 +58,11 @@ export function Consent({ given, onClose }: { given?: ConsentT | null; onClose?:
             <input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} />
             <span>{N.consent}</span>
           </label>
-          <button className="btn login-btn" disabled={!ok || busy} onClick={async () => { setBusy(true); await save(lang); syncNow(); setBusy(false) }}>{N.agree}</button>
+          <label className="note-check" style={{ marginTop: 0 }}>
+            <input type="checkbox" checked={age} onChange={(e) => setAge(e.target.checked)} />
+            <span>{N.age}</span>
+          </label>
+          <button className="btn login-btn" disabled={!ok || !age || busy} onClick={async () => { setBusy(true); await save(lang); syncNow(); setBusy(false) }}>{N.agree}</button>
           <button className="btn ghost login-btn" style={{ marginTop: 8 }} onClick={() => setDeclined(true)}>{N.decline}</button>
         </>
       )}

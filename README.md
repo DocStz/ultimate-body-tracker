@@ -49,7 +49,7 @@ android/     Capacitor project with the native Health Connect plugin
 
 ### 1. Supabase project
 
-Create a project (choose the region you want your data in), open **SQL Editor** and run the files in `supabase/migrations/` in order. Under **Authentication**, disable public sign-ups if you want an invitation-only instance; UBT expects users to be invited. Set the password-reset redirect to your web origin.
+Create a project (choose the region you want your data in), open **SQL Editor** and run the files in `supabase/migrations/` in order. Under **Authentication → Sign In / Providers → Email**, switch **Allow new users to sign up** and **Confirm email** on for an open instance, or leave sign-up off and invite users one by one; set the minimum password length to 10. Under **URL Configuration**, set the site URL and the redirect to your web origin. For an open instance, protect the forms against automated sign-ups: create a Cloudflare Turnstile widget for your host names (and `localhost` for the Android app), put its site key into `VITE_TURNSTILE_SITE_KEY`, and enter its secret key under **Authentication → Attack Protection**. Without a site key the app runs without a bot check.
 
 ### 2. Configuration
 
@@ -57,7 +57,7 @@ Create a project (choose the region you want your data in), open **SQL Editor** 
 cp .env.example .env.local
 ```
 
-Fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` from the project's API settings. `VITE_WEB_ORIGIN` is only needed for the Android build.
+Fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` from the project's API settings. `VITE_TURNSTILE_SITE_KEY` is optional (bot check on sign-up, sign-in and password reset). `VITE_WEB_ORIGIN` is only needed for the Android build.
 
 ### 3. Develop and build
 
@@ -81,7 +81,7 @@ npm run build      # type check + production build into dist/
 
 ## Privacy and encryption
 
-Each user sees only their own rows (row-level security). Under **More → Settings → Account** a user can change the sign-in address and delete the account with all its records; the deletion runs through the database function `delete_own_account`, which removes only the calling user's data. One account holds at most 200,000 records. With end-to-end encryption switched on under **More → Settings → Encryption**, records are encrypted on the device before upload; the operator of the instance cannot read them, and neither can anyone who obtains the database. The price is real: if a user loses both the passphrase and the recovery key, the data is gone for everyone. The in-app tester note (`src/legal/testerNote.ts`) is a template for the statement an operator owes their users; adapt it before inviting anyone.
+Each user sees only their own rows (row-level security). Under **More → Settings → Account** a user can change the sign-in address and delete the account with all its records; the deletion runs through the database function `delete_own_account`, which removes only the calling user's data. One account holds at most 200,000 records. With end-to-end encryption switched on under **More → Settings → Encryption**, records are encrypted on the device before upload; the operator of the instance cannot read them, and neither can anyone who obtains the database. The price is real: if a user loses both the passphrase and the recovery key, the data is gone for everyone. Before a new account can be used, the app shows a short notice and asks for two things: explicit consent to the processing of health data, and confirmation of being 16 or older. The notice (`src/legal/notice.ts`) names the operator of ubt.mobi and links to that site's privacy notice and Impressum; an operator of another instance replaces the text and the two links with their own.
 
 UBT is a tracking and visualisation tool. It is not a medical device and gives no medical advice.
 

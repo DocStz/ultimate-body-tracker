@@ -19,6 +19,7 @@ import { toast } from '../components/Sheet'
 import { today } from '../lib/dates'
 import { downloadBackup, downloadBlob } from '../lib/download'
 import { BUILD_TIME, isNativeApp } from '../lib/platform'
+import { IMPRINT_URL, PRIVACY_URL } from '../legal/notice'
 
 const ISSUES_URL = 'https://github.com/DocStz/ultimate-body-tracker/issues/new/choose'
 const SUPPORT_MAIL = 'info@ubt.mobi'
@@ -119,7 +120,7 @@ export function Settings() {
         <div className="block" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           <button className="btn ghost" onClick={() => setPwOpen(true)}>Change password</button>
           <button className="btn ghost" onClick={() => { setMailOpen(true); window.scrollTo(0, 0) }}>Change email</button>
-          <button className="btn ghost" onClick={() => setNoteOpen(true)}>Tester note{consent ? ' (agreed)' : ''}</button>
+          <button className="btn ghost" onClick={() => setNoteOpen(true)}>Privacy and consent{consent ? ' (agreed)' : ''}</button>
           <button className="btn ghost" onClick={() => signOutAndLock(session?.user.id)}>Sign out</button>
         </div>
         <button className="row" style={{ width: '100%', textAlign: 'left', cursor: 'pointer' }} onClick={() => { setDelOpen(true); window.scrollTo(0, 0) }}>
@@ -161,6 +162,10 @@ export function Settings() {
         <div className="kv"><span>Running as</span><b>{isNativeApp ? 'Android app' : 'Web app'}</b></div>
         <div className="kv"><span>Version built</span><b>{BUILD_TIME ? new Date(BUILD_TIME).toLocaleString() : 'unknown'}</b></div>
         <div className="note">UBT is a tracking and visualisation tool. It is not a medical device and gives no medical advice.</div>
+        <div className="block" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          <a className="btn ghost" style={linkBtn} href={PRIVACY_URL} target={isNativeApp ? undefined : '_blank'} rel="noopener noreferrer">Privacy notice</a>
+          <a className="btn ghost" style={linkBtn} href={IMPRINT_URL} target={isNativeApp ? undefined : '_blank'} rel="noopener noreferrer">Impressum</a>
+        </div>
       </Section>
 
       <Section title="Report a problem">

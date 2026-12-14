@@ -73,18 +73,39 @@ export async function updatePassword(password: string): Promise<string | null> {
 }
 
 /** send a password-reset link; the link leads back to this app */
-export async function requestPasswordReset(email: string): Promise<string | null> {
-  const { error } = await client().auth.resetPasswordForEmail(email, { redirectTo: WEB_ORIGIN })
-  return error ? error.message : null
+export async function requestPasswordReset(email: string, captchaToken?: string): Promise<string | null> {
+  const { error } = await client().auth.resetPasswordForEmail(email, { redirectTo: WEB_ORIGIN, captchaToken })
+  return error ? authMessage(error.message) : null
 }
 
-export async function signIn(email: string, password: string): Promise<string | null> {
-  const { error } = await client().auth.signInWithPassword({ email, password })
+/** what the sign-in, sign-up and reset requests have in common when they fail */
+function authMessage(message: string): string {
+  const m = message.toLowerCase()
+  if (m.includes('captcha')) return 'The check against automated access failed. Reload the page and try again.'
+  if (m.includes('rate limit') || m.includes('too many') || m.includes('security purposes')) return 'Too many attempts in a short time. Wait a few minutes and try again.'
+  if (m.includes('fetch') || m.includes('network')) return 'No connection to the server. Check your internet connection.'
+  return message
+}
+
+export async function signIn(email: string, password: string, captchaToken?: string): Promise<string | null> {
+  const { error } = await client().auth.signInWithPassword({ email, password, options: { captchaToken } })
   if (!error) return null
   const m = error.message.toLowerCase()
   if (m.includes('invalid login')) return 'Email or password is incorrect.'
-  if (m.includes('fetch')) return 'No connection to the server. Check your internet connection.'
-  return error.message
+  if (m.includes('email not confirmed')) return 'This address is not confirmed yet. Open the link in the email you received when you signed up.'
+  return authMessage(error.message)
+}
+
+/** Create an account. With email confirmation on (the normal case) nothing is signed in yet: the person opens
+ *  the link in the confirmation email first. Returns an error text, or null when the request went through. */
+export async function signUp(email: string, password: string, captchaToken?: string): Promise<string | null> {
+  const { error } = await client().auth.signUp({ email, password, options: { captchaToken, emailRedirectTo: WEB_ORIGIN } })
+  if (!error) return null
+  const m = error.message.toLowerCase()
+  if (m.includes('signups not allowed') || m.includes('signup is disabled') || m.includes('signups are disabled')) return 'Sign-up is not open at the moment.'
+  if (m.includes('already registered') || m.includes('already exists')) return 'This address already has an account. Sign in, or use “Forgot password?”.'
+  if (m.includes('password')) return error.message
+  return authMessage(error.message)
 }
 
 export async function signOut(): Promise<void> {

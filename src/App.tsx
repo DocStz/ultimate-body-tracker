@@ -1,10 +1,11 @@
 import { useEffect } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AuthProvider, useAuth } from './auth/AuthProvider'
 import { AppShell } from './components/AppShell'
 import { ConfirmProvider } from './components/Sheet'
 import { DateProvider } from './state/DateContext'
 import { Login } from './screens/Login'
+import { SignUp } from './screens/SignUp'
 import { SetPassword } from './screens/SetPassword'
 import { Consent } from './screens/Consent'
 import { useConsent } from './data/consentStore'
@@ -30,6 +31,7 @@ function Gate() {
   const consent = useConsent()
   const sync = useSyncState()
   const keys = useKeyState()
+  const { pathname } = useLocation()
   const uid = session?.user.id
   useEffect(() => { if (uid) loadDeviceKeys(uid) }, [uid])
   // arrived through the confirmation link of an email change: say what happened
@@ -39,7 +41,7 @@ function Gate() {
   // has this device ever finished a sync? if not, the key envelope may still be on its way from the server
   const everSynced = useLiveQuery(async () => (db ? !!(await db.meta.get('pullCursor')) : false), [db])
   if (loading) return <div className="loading" aria-busy="true">Loading…</div>
-  if (!session) return <Login />
+  if (!session) return pathname.replace(/\/$/, '') === '/signup' ? <SignUp /> : <Login />
   // on a new device, wait for the first sync before deciding: the agreement may already be on the server
   const settled = sync.lastSyncAt != null || sync.phase === 'offline' || sync.phase === 'error' || (sync.phase === 'locked' && !keys.unlocked)
   if (!keys.ready || keys.envelope === undefined || everSynced === undefined) return <div className="loading" aria-busy="true">Loading…</div>

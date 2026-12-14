@@ -1,6 +1,9 @@
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { configError, initialLinkMessage, requestPasswordReset, signIn } from '../data/backend'
 import { takeDeletedFlag } from '../data/account'
+import { useBotCheck } from '../components/Turnstile'
+import { LegalLinks } from './SignUp'
 
 export function Login() {
   const [email, setEmail] = useState('')
@@ -10,14 +13,17 @@ export function Login() {
   const [forgot, setForgot] = useState(false)
   const [sent, setSent] = useState(false)
   const [deleted] = useState(takeDeletedFlag)
+  const bot = useBotCheck()
 
   async function submit(e: FormEvent) {
     e.preventDefault()
     setBusy(true)
+    const token = await bot.token()
     if (forgot) {
-      const err = await requestPasswordReset(email.trim())
+      const err = await requestPasswordReset(email.trim(), token)
       if (err) setError(err); else { setSent(true); setError(null) }
-    } else setError(await signIn(email.trim(), password))
+    } else setError(await signIn(email.trim(), password, token))
+    bot.renew()   // a token works once
     setBusy(false)
   }
 
@@ -40,6 +46,7 @@ export function Login() {
             <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
           </label>
         )}
+        {bot.widget}
         {error && <p className="login-err" role="alert">{error}</p>}
         {sent && <p className="login-note" style={{ margin: 0 }} role="status">If this address has an account, a link to set a new password is on its way. Check your inbox and spam folder.</p>}
         <button type="submit" className="btn login-btn" disabled={busy || !!configError}>
@@ -49,7 +56,8 @@ export function Login() {
           {forgot ? 'Back to sign in' : 'Forgot password?'}
         </button>
       </form>
-      <p className="login-note">Access by invitation only.</p>
+      <p className="login-note">New here? <Link to="/signup">Create a free account</Link></p>
+      <LegalLinks />
     </div>
   )
 }
