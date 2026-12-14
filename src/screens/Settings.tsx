@@ -9,6 +9,7 @@ import { syncNow, useSyncState } from '../data/sync'
 import { applyBackup, planBackup, type BackupPlan } from '../data/backupImport'
 import { Ruler } from '../components/Ruler'
 import { SetPassword } from './SetPassword'
+import { ChangeEmail, DeleteAccount } from './Account'
 import { VisibleParams } from './VisibleParams'
 import { Consent } from './Consent'
 import { useConsent } from '../data/consentStore'
@@ -33,6 +34,8 @@ export function Settings() {
   const [restore, setRestore] = useState(false)
   const [ierr, setIerr] = useState<string | null>(null)
   const [pwOpen, setPwOpen] = useState(false)
+  const [mailOpen, setMailOpen] = useState(false)
+  const [delOpen, setDelOpen] = useState(false)
   const [noteOpen, setNoteOpen] = useState(false)
   const [visOpen, setVisOpen] = useState(false)
   const [encOpen, setEncOpen] = useState(false)
@@ -102,6 +105,8 @@ export function Settings() {
   }
 
   if (pwOpen) return <SetPassword onCancel={() => setPwOpen(false)} />
+  if (mailOpen) return <ChangeEmail onClose={() => { setMailOpen(false); window.scrollTo(0, 0) }} />
+  if (delOpen) return <DeleteAccount onClose={() => { setDelOpen(false); window.scrollTo(0, 0) }} />
   if (visOpen) return <VisibleParams onClose={() => { setVisOpen(false); window.scrollTo(0, 0) }} />
   if (hcOpen) return <HealthConnectScreen onClose={() => { setHcOpen(false); window.scrollTo(0, 0) }} />
   if (encOpen) return <Encryption onClose={() => { setEncOpen(false); window.scrollTo(0, 0) }} />
@@ -113,9 +118,14 @@ export function Settings() {
         <div className="kv"><span>Signed in as</span><b>{session?.user.email}</b></div>
         <div className="block" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           <button className="btn ghost" onClick={() => setPwOpen(true)}>Change password</button>
+          <button className="btn ghost" onClick={() => { setMailOpen(true); window.scrollTo(0, 0) }}>Change email</button>
           <button className="btn ghost" onClick={() => setNoteOpen(true)}>Tester note{consent ? ' (agreed)' : ''}</button>
           <button className="btn ghost" onClick={() => signOutAndLock(session?.user.id)}>Sign out</button>
         </div>
+        <button className="row" style={{ width: '100%', textAlign: 'left', cursor: 'pointer' }} onClick={() => { setDelOpen(true); window.scrollTo(0, 0) }}>
+          <span className="row-l">Delete account<small className="sub">removes the account and all its data for good</small></span>
+          <span aria-hidden="true" style={{ color: 'var(--muted)', fontSize: 20 }}>›</span>
+        </button>
       </Section>
 
       <Section title="Tracking areas">

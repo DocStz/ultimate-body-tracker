@@ -36,3 +36,9 @@ export function closeLocalDb() {
   current?.close()
   current = null
 }
+
+/** Removes a user's local database from this device (after the account was deleted). */
+export async function deleteLocalDb(userId: string): Promise<void> {
+  if (current && current.name === `ubt-${userId}`) closeLocalDb()
+  await Dexie.delete(`ubt-${userId}`)
+}

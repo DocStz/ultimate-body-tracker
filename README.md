@@ -81,7 +81,7 @@ npm run build      # type check + production build into dist/
 
 ## Privacy and encryption
 
-Each user sees only their own rows (row-level security). With end-to-end encryption switched on under **More → Settings → Encryption**, records are encrypted on the device before upload; the operator of the instance cannot read them, and neither can anyone who obtains the database. The price is real: if a user loses both the passphrase and the recovery key, the data is gone for everyone. The in-app tester note (`src/legal/testerNote.ts`) is a template for the statement an operator owes their users; adapt it before inviting anyone.
+Each user sees only their own rows (row-level security). Under **More → Settings → Account** a user can change the sign-in address and delete the account with all its records; the deletion runs through the database function `delete_own_account`, which removes only the calling user's data. One account holds at most 200,000 records. With end-to-end encryption switched on under **More → Settings → Encryption**, records are encrypted on the device before upload; the operator of the instance cannot read them, and neither can anyone who obtains the database. The price is real: if a user loses both the passphrase and the recovery key, the data is gone for everyone. The in-app tester note (`src/legal/testerNote.ts`) is a template for the statement an operator owes their users; adapt it before inviting anyone.
 
 UBT is a tracking and visualisation tool. It is not a medical device and gives no medical advice.
 

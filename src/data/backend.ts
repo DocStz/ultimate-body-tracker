@@ -5,11 +5,11 @@ import { dateOf, type RecordType, type TrackedRecord } from './types'
 import { isSealed, type SealedPayload } from '../crypto/e2ee'
 import { WEB_ORIGIN } from '../lib/platform'
 
-// Invitation and password-reset links arrive with "type=invite" or "type=recovery" in the address.
+// Invitation, password-reset and email-change links arrive with "type=invite", "type=recovery" or "type=email_change" in the address.
 // Read it before the Supabase client consumes and clears the address.
 export const initialLinkType: string | null = (() => {
   try {
-    const m = (window.location.hash + '&' + window.location.search).match(/[#&?]type=(invite|recovery)/)
+    const m = (window.location.hash + '&' + window.location.search).match(/[#&?]type=(invite|recovery|email_change)/)
     return m ? m[1] : null
   } catch {
     return null
@@ -73,6 +73,36 @@ export async function signOut(): Promise<void> {
   await client().auth.signOut()
 }
 
+/** Forget the sign-in on this device without asking the server (used after the account was deleted). */
+export async function signOutLocal(): Promise<void> {
+  try { await client().auth.signOut({ scope: 'local' }) } catch { /* nothing to forget */ }
+}
+
+const offline = (m: string) => /fetch|network/i.test(m)
+
+/** Ask for a new sign-in address. Supabase sends a confirmation link; the address changes when it is opened. */
+export async function requestEmailChange(email: string): Promise<string | null> {
+  const { error } = await client().auth.updateUser({ email }, { emailRedirectTo: WEB_ORIGIN })
+  if (!error) return null
+  const m = error.message
+  if (/already.*registered|already.*exists|email_exists/i.test(m)) return 'This address already has an account.'
+  if (/rate limit|too many|security purposes/i.test(m)) return 'Too many emails in a short time. Wait a few minutes and try again.'
+  if (offline(m)) return 'No connection to the server. Check your internet connection.'
+  return m
+}
+
+/** Deletes this account and all its records on the server. The database function checks that the typed
+ *  address is the account's own, so nothing but a deliberate request can end here. */
+export async function deleteAccountOnServer(confirmEmail: string): Promise<void> {
+  const { error } = await client().rpc('delete_own_account', { confirm_email: confirmEmail })
+  if (!error) return
+  const m = error.message
+  if (/does not match/i.test(m)) throw new Error('The address does not match this account. Nothing was deleted.')
+  if (/function .*delete_own_account|could not find the function/i.test(m)) throw new Error('This server cannot delete accounts yet (the database function delete_own_account is missing). Nothing was deleted.')
+  if (offline(m)) throw new Error('No connection to the server. Nothing was deleted.')
+  throw new Error(`The account could not be deleted: ${m}`)
+}
+
 // ---------- Sync ----------
 const PAGE = 1000
 
@@ -108,6 +138,9 @@ export async function pushRows(rows: ServerRow[]): Promise<void> {
     // 42501 = row-level security: the request did not arrive as this signed-in user (sign-in expired or lost)
     if (error.code === '42501' || /row-level security/i.test(error.message)) {
       throw new Error('Upload refused: the server no longer recognised your sign-in. Reload the app (sign in again if asked) and repeat. No data was lost.')
+    }
+    if (/record limit reached/i.test(error.message)) {
+      throw new Error('Upload refused: this account has reached its limit of 200,000 records. Your entries stay on this device. Write to info@ubt.mobi.')
     }
     throw new Error(`Upload failed: ${error.message}`)
   }
