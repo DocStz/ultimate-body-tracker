@@ -10,6 +10,7 @@ import os
 import smtplib
 import ssl
 import sys
+import time
 from email.message import EmailMessage
 from html import escape
 
@@ -50,6 +51,18 @@ def build(rows):
     return subject, "\n".join(text), html
 
 
+def connect():
+    """Opens the connection. A failed name lookup or connection is tried again after 15, 60 and 180 seconds."""
+    for wait in (15, 60, 180, None):
+        try:
+            return smtplib.SMTP(os.environ["SMTP_HOST"], int(os.environ["SMTP_PORT"]), timeout=60)
+        except OSError as e:
+            if wait is None:
+                raise
+            print(f"Mail server not reachable ({type(e).__name__}), next try in {wait} s.", flush=True)
+            time.sleep(wait)
+
+
 def main():
     with open(sys.argv[1], newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
@@ -63,7 +76,7 @@ def main():
     msg.set_content(text)
     msg.add_alternative(html, subtype="html")
 
-    with smtplib.SMTP(os.environ["SMTP_HOST"], int(os.environ["SMTP_PORT"]), timeout=60) as s:
+    with connect() as s:
         s.starttls(context=ssl.create_default_context())
         s.login(os.environ["SMTP_LOGIN"], os.environ["SMTP_KEY"])
         s.send_message(msg)
