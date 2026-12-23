@@ -1,0 +1,34 @@
+name: Weekly report
+
+# Mails supabase/admin/overview.sql to the operator. This repository is public and so are its logs:
+# the result goes into a file and into the email, never into the log and never into an artifact.
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"   # Monday 05:17 UTC = 06:17 or 07:17 German time
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run the overview query
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          PGOPTIONS: "-c default_transaction_read_only=on"
+        run: psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 --csv -f supabase/admin/overview.sql -o "$RUNNER_TEMP/overview.csv"
+
+      - name: Send the email
+        env:
+          SMTP_HOST: smtp-relay.brevo.com
+          SMTP_PORT: "587"
+          SMTP_LOGIN: ${{ secrets.BREVO_SMTP_LOGIN }}
+          SMTP_KEY: ${{ secrets.BREVO_SMTP_KEY }}
+          REPORT_FROM: noreply@ubt.mobi
+          REPORT_TO: info@ubt.mobi
+        run: python3 supabase/admin/send_overview.py "$RUNNER_TEMP/overview.csv"
