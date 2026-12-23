@@ -19,6 +19,8 @@ LABELS = {
     "last_write": "Last write", "records": "Records", "live": "Live", "encrypted": "Encrypted",
     "data_mb": "Data (MB)", "limit_used": "Limit used", "flag": "Flag",
 }
+# Brevo's older name for the same service: on 23 Dec 2026 smtp-relay.brevo.com had no address record.
+FALLBACK_HOST = "smtp-relay.sendinblue.com"
 CELL = "padding:6px 10px;border-bottom:1px solid #ddd;text-align:left;vertical-align:top"
 
 
@@ -52,15 +54,16 @@ def build(rows):
 
 
 def connect():
-    """Opens the connection. A failed name lookup or connection is tried again after 15, 60 and 180 seconds."""
+    """Opens the connection. Each round tries both names; rounds are 15, 60 and 180 seconds apart."""
     for wait in (15, 60, 180, None):
-        try:
-            return smtplib.SMTP(os.environ["SMTP_HOST"], int(os.environ["SMTP_PORT"]), timeout=60)
-        except OSError as e:
-            if wait is None:
-                raise
-            print(f"Mail server not reachable ({type(e).__name__}), next try in {wait} s.", flush=True)
-            time.sleep(wait)
+        for host in (os.environ["SMTP_HOST"], FALLBACK_HOST):
+            try:
+                return smtplib.SMTP(host, int(os.environ["SMTP_PORT"]), timeout=60)
+            except OSError as e:
+                print(f"{host} not reachable ({type(e).__name__}).", flush=True)
+        if wait is None:
+            sys.exit("No mail server could be reached.")
+        time.sleep(wait)
 
 
 def main():
